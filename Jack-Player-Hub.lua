@@ -1,10 +1,11 @@
 
 --!strict
--- JACK PLAYER HUB v3.3
--- Client-side utility. NPC training only.
+-- JACK PLAYER HUB v3.4
+-- Client utility - NPC training only
 
 local function report(stage: string, err: any)
-    warn("[JACK HUB v3.3] " .. stage .. ": " .. tostring(err))
+    warn("[JACK HUB v3.4] " .. stage .. ": " .. tostring(err))
+
     if debug and typeof(debug.traceback) == "function" then
         warn(debug.traceback(tostring(err), 2))
     end
@@ -14,9 +15,11 @@ local function safe(stage: string, callback: () -> ())
     local ok, err = xpcall(callback, function(message)
         return tostring(message)
     end)
+
     if not ok then
         report(stage, err)
     end
+
     return ok
 end
 
@@ -26,7 +29,7 @@ safe("BOOT", function()
     local UIS = game:GetService("UserInputService")
 
     local LocalPlayer = Players.LocalPlayer
-    assert(LocalPlayer, "LocalPlayer tidak ditemukan. Jalankan sebagai client.")
+    assert(LocalPlayer, "LocalPlayer tidak ditemukan.")
 
     local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
     assert(PlayerGui, "PlayerGui tidak tersedia.")
@@ -53,12 +56,20 @@ safe("BOOT", function()
         page = {} :: {RBXScriptConnection}
     }
 
-    local function connect(bucket: string, signal: RBXScriptSignal, callback: (...any) -> ())
+    -- FIX: VARARG HANDLING
+    local function connect(
+        bucket: string,
+        signal: RBXScriptSignal,
+        callback: (...any) -> ()
+    )
         local connection = signal:Connect(function(...)
+            local args = table.pack(...)
+
             safe("EVENT/" .. bucket, function()
-                callback(...)
+                callback(table.unpack(args, 1, args.n))
             end)
         end)
+
         table.insert(connections[bucket], connection)
         return connection
     end
@@ -69,11 +80,14 @@ safe("BOOT", function()
                 connection:Disconnect()
             end
         end
+
         table.clear(connections[bucket])
     end
 
     local old = PlayerGui:FindFirstChild("JackPlayerHub")
-    if old then old:Destroy() end
+    if old then
+        old:Destroy()
+    end
 
     local gui = Instance.new("ScreenGui")
     gui.Name = "JackPlayerHub"
@@ -98,7 +112,12 @@ safe("BOOT", function()
 
     round(root, 12)
 
-    local function makeLabel(parent: Instance, value: string, size: UDim2, pos: UDim2): TextLabel
+    local function makeLabel(
+        parent: Instance,
+        value: string,
+        size: UDim2,
+        pos: UDim2
+    ): TextLabel
         local obj = Instance.new("TextLabel")
         obj.Size = size
         obj.Position = pos
@@ -112,7 +131,12 @@ safe("BOOT", function()
         return obj
     end
 
-    local function makeButton(parent: Instance, value: string, size: UDim2, pos: UDim2): TextButton
+    local function makeButton(
+        parent: Instance,
+        value: string,
+        size: UDim2,
+        pos: UDim2
+    ): TextButton
         local obj = Instance.new("TextButton")
         obj.Size = size
         obj.Position = pos
@@ -126,7 +150,11 @@ safe("BOOT", function()
         return obj
     end
 
-    local function makeInput(parent: Instance, placeholder: string, y: number): TextBox
+    local function makeInput(
+        parent: Instance,
+        placeholder: string,
+        y: number
+    ): TextBox
         local obj = Instance.new("TextBox")
         obj.Size = UDim2.new(1, 0, 0, 34)
         obj.Position = UDim2.fromOffset(0, y)
@@ -151,13 +179,17 @@ safe("BOOT", function()
     round(header, 12)
 
     local title = makeLabel(
-        header, "JACK PLAYER HUB / v3.3",
-        UDim2.new(1, -55, 1, 0), UDim2.fromOffset(12, 0)
+        header,
+        "JACK PLAYER HUB / v3.4",
+        UDim2.new(1, -55, 1, 0),
+        UDim2.fromOffset(12, 0)
     )
     title.Font = Enum.Font.GothamBold
 
     local close = makeButton(
-        header, "X", UDim2.fromOffset(30, 27),
+        header,
+        "X",
+        UDim2.fromOffset(30, 27),
         UDim2.new(1, -37, 0, 8)
     )
 
@@ -167,14 +199,23 @@ safe("BOOT", function()
     tabs.BackgroundTransparency = 1
     tabs.Parent = root
 
-    local searchTab = makeButton(tabs, "PLAYERS",
-        UDim2.new(0.32, -3, 1, 0), UDim2.fromScale(0, 0))
+    local searchTab = makeButton(
+        tabs, "PLAYERS",
+        UDim2.new(0.32, -3, 1, 0),
+        UDim2.fromScale(0, 0)
+    )
 
-    local outfitTab = makeButton(tabs, "OUTFIT",
-        UDim2.new(0.32, -3, 1, 0), UDim2.new(0.34, 0, 0, 0))
+    local outfitTab = makeButton(
+        tabs, "OUTFIT",
+        UDim2.new(0.32, -3, 1, 0),
+        UDim2.new(0.34, 0, 0, 0)
+    )
 
-    local trainingTab = makeButton(tabs, "TRAINING",
-        UDim2.new(0.32, -3, 1, 0), UDim2.new(0.68, 0, 0, 0))
+    local trainingTab = makeButton(
+        tabs, "TRAINING",
+        UDim2.new(0.32, -3, 1, 0),
+        UDim2.new(0.68, 0, 0, 0)
+    )
 
     local content = Instance.new("Frame")
     content.Size = UDim2.new(1, -20, 1, -105)
@@ -184,6 +225,7 @@ safe("BOOT", function()
 
     local function clearPage()
         disconnect("page")
+
         for _, child in ipairs(content:GetChildren()) do
             child:Destroy()
         end
@@ -193,13 +235,21 @@ safe("BOOT", function()
     local function showSearch()
         clearPage()
 
-        makeLabel(content, "SEARCH PLAYERS",
-            UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 0))
+        makeLabel(
+            content, "SEARCH PLAYERS",
+            UDim2.new(1, 0, 0, 22),
+            UDim2.fromOffset(0, 0)
+        )
 
-        local query = makeInput(content, "Username / Display Name", 28)
+        local query = makeInput(
+            content, "Username / Display Name", 28
+        )
 
-        local searchButton = makeButton(content, "SEARCH",
-            UDim2.new(1, 0, 0, 32), UDim2.fromOffset(0, 68))
+        local searchButton = makeButton(
+            content, "SEARCH",
+            UDim2.new(1, 0, 0, 32),
+            UDim2.fromOffset(0, 68)
+        )
 
         local results = Instance.new("ScrollingFrame")
         results.Size = UDim2.new(1, 0, 1, -115)
@@ -216,15 +266,20 @@ safe("BOOT", function()
 
         connect("page", searchButton.Activated, function()
             for _, child in ipairs(results:GetChildren()) do
-                if child:IsA("TextButton") or child:IsA("TextLabel") then
+                if child:IsA("TextButton")
+                    or child:IsA("TextLabel") then
                     child:Destroy()
                 end
             end
 
             local term = string.lower(query.Text)
+
             if term == "" then
-                makeLabel(results, "Enter a search term.",
-                    UDim2.new(1, -10, 0, 30), UDim2.fromOffset(5, 0))
+                makeLabel(
+                    results, "Enter a search term.",
+                    UDim2.new(1, -10, 0, 30),
+                    UDim2.fromOffset(5, 0)
+                )
                 return
             end
 
@@ -240,9 +295,12 @@ safe("BOOT", function()
 
                         count += 1
 
-                        local resultButton = makeButton(results,
+                        local resultButton = makeButton(
+                            results,
                             player.DisplayName .. "  @" .. player.Name,
-                            UDim2.new(1, -8, 0, 34), UDim2.new())
+                            UDim2.new(1, -8, 0, 34),
+                            UDim2.new()
+                        )
 
                         connect("page", resultButton.Activated, function()
                             query.Text = player.Name
@@ -252,14 +310,18 @@ safe("BOOT", function()
             end
 
             if count == 0 then
-                makeLabel(results, "No matching player.",
-                    UDim2.new(1, -10, 0, 30), UDim2.fromOffset(5, 0))
+                makeLabel(
+                    results, "No matching player.",
+                    UDim2.new(1, -10, 0, 30),
+                    UDim2.fromOffset(5, 0)
+                )
             end
 
             task.defer(function()
                 if results.Parent then
                     results.CanvasSize = UDim2.fromOffset(
-                        0, layout.AbsoluteContentSize.Y + 6)
+                        0, layout.AbsoluteContentSize.Y + 6
+                    )
                 end
             end)
         end)
@@ -269,13 +331,19 @@ safe("BOOT", function()
     local function showOutfit()
         clearPage()
 
-        makeLabel(content, "OUTFIT INSPECTOR",
-            UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 0))
+        makeLabel(
+            content, "OUTFIT INSPECTOR",
+            UDim2.new(1, 0, 0, 22),
+            UDim2.fromOffset(0, 0)
+        )
 
         local username = makeInput(content, "Exact username", 28)
 
-        local inspect = makeButton(content, "INSPECT OUTFIT",
-            UDim2.new(1, 0, 0, 32), UDim2.fromOffset(0, 68))
+        local inspect = makeButton(
+            content, "INSPECT OUTFIT",
+            UDim2.new(1, 0, 0, 32),
+            UDim2.fromOffset(0, 68)
+        )
 
         local output = Instance.new("ScrollingFrame")
         output.Size = UDim2.new(1, 0, 1, -110)
@@ -297,15 +365,21 @@ safe("BOOT", function()
             row.Parent = output
             round(row, 6)
 
-            local textLabel = makeLabel(row,
+            local textLabel = makeLabel(
+                row,
                 name .. ": " .. tostring(id),
-                UDim2.new(1, -78, 1, 0), UDim2.fromOffset(7, 0))
+                UDim2.new(1, -78, 1, 0),
+                UDim2.fromOffset(7, 0)
+            )
 
             textLabel.TextXAlignment = Enum.TextXAlignment.Left
             textLabel.TextSize = 10
 
-            local copy = makeButton(row, "COPY ID",
-                UDim2.fromOffset(65, 25), UDim2.new(1, -70, 0, 5))
+            local copy = makeButton(
+                row, "COPY ID",
+                UDim2.fromOffset(65, 25),
+                UDim2.new(1, -70, 0, 5)
+            )
 
             connect("page", copy.Activated, function()
                 local clipboard = _G
@@ -322,7 +396,9 @@ safe("BOOT", function()
 
         connect("page", inspect.Activated, function()
             for _, child in ipairs(output:GetChildren()) do
-                if child ~= layout then child:Destroy() end
+                if child ~= layout then
+                    child:Destroy()
+                end
             end
 
             local target: Player? = nil
@@ -336,8 +412,11 @@ safe("BOOT", function()
             end
 
             if not target then
-                makeLabel(output, "Player not found in this server.",
-                    UDim2.new(1, -10, 0, 30), UDim2.fromOffset(5, 0))
+                makeLabel(
+                    output, "Player not found in this server.",
+                    UDim2.new(1, -10, 0, 30),
+                    UDim2.fromOffset(5, 0)
+                )
                 return
             end
 
@@ -359,11 +438,15 @@ safe("BOOT", function()
             end
 
             local character = target.Character
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local humanoid = character
+                and character:FindFirstChildOfClass("Humanoid")
 
             if not humanoid then
-                makeLabel(output, "Character unavailable.",
-                    UDim2.new(1, -10, 0, 30), UDim2.fromOffset(5, 0))
+                makeLabel(
+                    output, "Character unavailable.",
+                    UDim2.new(1, -10, 0, 30),
+                    UDim2.fromOffset(5, 0)
+                )
                 return
             end
 
@@ -372,8 +455,11 @@ safe("BOOT", function()
             end)
 
             if not ok or not description then
-                makeLabel(output, "Could not read outfit.",
-                    UDim2.new(1, -10, 0, 30), UDim2.fromOffset(5, 0))
+                makeLabel(
+                    output, "Could not read outfit.",
+                    UDim2.new(1, -10, 0, 30),
+                    UDim2.fromOffset(5, 0)
+                )
                 return
             end
 
@@ -392,6 +478,7 @@ safe("BOOT", function()
 
             for _, item in ipairs(assets) do
                 local id = item[2]
+
                 if typeof(id) == "number" and id > 0 then
                     addAsset(item[1], id)
                 end
@@ -404,6 +491,7 @@ safe("BOOT", function()
             if accessoryOK and typeof(accessories) == "table" then
                 for _, accessory in ipairs(accessories) do
                     local id = accessory.AssetId
+
                     if typeof(id) == "number" and id > 0 then
                         addAsset("Accessory", id)
                     end
@@ -413,15 +501,16 @@ safe("BOOT", function()
             task.defer(function()
                 if output.Parent then
                     output.CanvasSize = UDim2.fromOffset(
-                        0, layout.AbsoluteContentSize.Y + 8)
+                        0, layout.AbsoluteContentSize.Y + 8
+                    )
                 end
             end)
         end)
     end
 
-    -- NPC TRAINING
     local function stopAim()
         state.aim = false
+
         if state.aimConnection then
             state.aimConnection:Disconnect()
             state.aimConnection = nil
@@ -430,6 +519,7 @@ safe("BOOT", function()
 
     local function stopESP()
         state.esp = false
+
         if state.espConnection then
             state.espConnection:Disconnect()
             state.espConnection = nil
@@ -444,36 +534,59 @@ safe("BOOT", function()
     local function showTraining()
         clearPage()
 
-        makeLabel(content, "NPC TRAINING ONLY",
-            UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 0))
+        makeLabel(
+            content, "NPC TRAINING ONLY",
+            UDim2.new(1, 0, 0, 24),
+            UDim2.fromOffset(0, 0)
+        )
 
-        local note = makeLabel(content,
+        local note = makeLabel(
+            content,
             "Targets: workspace.TrainingDummies",
-            UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, 27))
+            UDim2.new(1, 0, 0, 30),
+            UDim2.fromOffset(0, 27)
+        )
+
         note.TextColor3 = C.Muted
 
-        local partButton = makeButton(content,
+        local partButton = makeButton(
+            content,
             "TARGET: " .. string.upper(state.aimPart),
-            UDim2.new(1, 0, 0, 34), UDim2.fromOffset(0, 66))
+            UDim2.new(1, 0, 0, 34),
+            UDim2.fromOffset(0, 66)
+        )
 
-        local aimButton = makeButton(content,
-            "ENABLE TRAINING AIM",
-            UDim2.new(1, 0, 0, 36), UDim2.fromOffset(0, 108))
+        local aimButton = makeButton(
+            content, "ENABLE TRAINING AIM",
+            UDim2.new(1, 0, 0, 36),
+            UDim2.fromOffset(0, 108)
+        )
 
-        local aimStatus = makeLabel(content, "AIM: OFF",
-            UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 148))
+        local aimStatus = makeLabel(
+            content, "AIM: OFF",
+            UDim2.new(1, 0, 0, 24),
+            UDim2.fromOffset(0, 148)
+        )
 
-        local espButton = makeButton(content,
-            "ENABLE NPC ESP",
-            UDim2.new(1, 0, 0, 36), UDim2.fromOffset(0, 182))
+        local espButton = makeButton(
+            content, "ENABLE NPC ESP",
+            UDim2.new(1, 0, 0, 36),
+            UDim2.fromOffset(0, 182)
+        )
 
-        local espStatus = makeLabel(content, "ESP: OFF",
-            UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 222))
+        local espStatus = makeLabel(
+            content, "ESP: OFF",
+            UDim2.new(1, 0, 0, 24),
+            UDim2.fromOffset(0, 222)
+        )
 
         connect("page", partButton.Activated, function()
             state.aimPart = state.aimPart == "Head"
-                and "HumanoidRootPart" or "Head"
-            partButton.Text = "TARGET: " .. string.upper(state.aimPart)
+                and "HumanoidRootPart"
+                or "Head"
+
+            partButton.Text = "TARGET: "
+                .. string.upper(state.aimPart)
         end)
 
         connect("page", aimButton.Activated, function()
@@ -484,7 +597,10 @@ safe("BOOT", function()
                 return
             end
 
-            local folder = workspace:FindFirstChild("TrainingDummies")
+            local folder = workspace:FindFirstChild(
+                "TrainingDummies"
+            )
+
             if not folder then
                 aimStatus.Text = "FOLDER MISSING"
                 return
@@ -494,32 +610,47 @@ safe("BOOT", function()
             aimButton.Text = "DISABLE TRAINING AIM"
             aimStatus.Text = "AIM: ACTIVE"
 
-            state.aimConnection = RunService.RenderStepped:Connect(function()
+            state.aimConnection =
+                RunService.RenderStepped:Connect(function()
+
                 if not state.aim or not folder.Parent then
                     stopAim()
+                    aimButton.Text = "ENABLE TRAINING AIM"
+                    aimStatus.Text = "AIM: OFF"
                     return
                 end
 
                 local camera = workspace.CurrentCamera
-                if not camera then return end
+                if not camera then
+                    return
+                end
 
                 local chosen: BasePart? = nil
                 local nearest = math.huge
 
                 for _, dummy in ipairs(folder:GetChildren()) do
-                    local hum = dummy:FindFirstChildOfClass("Humanoid")
-                    local part = dummy:FindFirstChild(state.aimPart)
+                    local hum = dummy:FindFirstChildOfClass(
+                        "Humanoid"
+                    )
+
+                    local part = dummy:FindFirstChild(
+                        state.aimPart
+                    )
 
                     if hum and hum.Health > 0
                         and part and part:IsA("BasePart") then
 
                         local screen, visible =
-                            camera:WorldToViewportPoint(part.Position)
+                            camera:WorldToViewportPoint(
+                                part.Position
+                            )
 
                         if visible and screen.Z > 0 then
                             local center = camera.ViewportSize / 2
+
                             local distance = (
-                                Vector2.new(screen.X, screen.Y) - center
+                                Vector2.new(screen.X, screen.Y)
+                                - center
                             ).Magnitude
 
                             if distance < nearest then
@@ -532,7 +663,9 @@ safe("BOOT", function()
 
                 if chosen then
                     camera.CFrame = CFrame.lookAt(
-                        camera.CFrame.Position, chosen.Position)
+                        camera.CFrame.Position,
+                        chosen.Position
+                    )
                 end
             end)
         end)
@@ -545,7 +678,10 @@ safe("BOOT", function()
                 return
             end
 
-            local folder = workspace:FindFirstChild("TrainingDummies")
+            local folder = workspace:FindFirstChild(
+                "TrainingDummies"
+            )
+
             if not folder then
                 espStatus.Text = "FOLDER MISSING"
                 return
@@ -555,34 +691,48 @@ safe("BOOT", function()
             espButton.Text = "DISABLE NPC ESP"
             espStatus.Text = "ESP: ACTIVE"
 
-            state.espConnection = RunService.Heartbeat:Connect(function()
+            state.espConnection =
+                RunService.Heartbeat:Connect(function()
+
                 if not state.esp or not folder.Parent then
                     stopESP()
+                    espButton.Text = "ENABLE NPC ESP"
+                    espStatus.Text = "ESP: OFF"
                     return
                 end
 
                 local alive: {[Instance]: boolean} = {}
 
                 for _, dummy in ipairs(folder:GetChildren()) do
-                    local hum = dummy:FindFirstChildOfClass("Humanoid")
+                    local hum = dummy:FindFirstChildOfClass(
+                        "Humanoid"
+                    )
 
                     if hum and hum.Health > 0 then
                         alive[dummy] = true
 
                         if not state.highlights[dummy] then
-                            local highlight = Instance.new("Highlight")
+                            local highlight = Instance.new(
+                                "Highlight"
+                            )
+
                             highlight.Name = "JackTrainingESP"
                             highlight.Adornee = dummy
                             highlight.FillColor = C.Accent
-                            highlight.OutlineColor = Color3.new(1, 1, 1)
+                            highlight.OutlineColor =
+                                Color3.new(1, 1, 1)
+
                             highlight.FillTransparency = 0.65
                             highlight.Parent = dummy
+
                             state.highlights[dummy] = highlight
                         end
                     end
                 end
 
-                for instance, highlight in pairs(state.highlights) do
+                for instance, highlight in pairs(
+                    state.highlights
+                ) do
                     if not alive[instance] then
                         highlight:Destroy()
                         state.highlights[instance] = nil
@@ -592,7 +742,6 @@ safe("BOOT", function()
         end)
     end
 
-    
     -- PERMANENT UI EVENTS
     connect("permanent", searchTab.Activated, showSearch)
     connect("permanent", outfitTab.Activated, showOutfit)
@@ -621,9 +770,13 @@ safe("BOOT", function()
     local startPosition: UDim2? = nil
     local moved = false
 
-    connect("permanent", floating.InputBegan, function(inputObject: InputObject)
-        if inputObject.UserInputType == Enum.UserInputType.MouseButton1
-            or inputObject.UserInputType == Enum.UserInputType.Touch then
+    connect("permanent", floating.InputBegan, function(
+        inputObject: InputObject
+    )
+        if inputObject.UserInputType ==
+            Enum.UserInputType.MouseButton1
+            or inputObject.UserInputType ==
+            Enum.UserInputType.Touch then
 
             dragging = true
             moved = false
@@ -632,13 +785,17 @@ safe("BOOT", function()
         end
     end)
 
-    connect("permanent", UIS.InputChanged, function(inputObject: InputObject)
+    connect("permanent", UIS.InputChanged, function(
+        inputObject: InputObject
+    )
         if not dragging or not dragStart or not startPosition then
             return
         end
 
-        if inputObject.UserInputType == Enum.UserInputType.MouseMovement
-            or inputObject.UserInputType == Enum.UserInputType.Touch then
+        if inputObject.UserInputType ==
+            Enum.UserInputType.MouseMovement
+            or inputObject.UserInputType ==
+            Enum.UserInputType.Touch then
 
             local delta = inputObject.Position - dragStart
 
@@ -655,9 +812,14 @@ safe("BOOT", function()
         end
     end)
 
-    connect("permanent", UIS.InputEnded, function(inputObject: InputObject)
-        if inputObject.UserInputType == Enum.UserInputType.MouseButton1
-            or inputObject.UserInputType == Enum.UserInputType.Touch then
+    connect("permanent", UIS.InputEnded, function(
+        inputObject: InputObject
+    )
+        if inputObject.UserInputType ==
+            Enum.UserInputType.MouseButton1
+            or inputObject.UserInputType ==
+            Enum.UserInputType.Touch then
+
             dragging = false
         end
     end)
@@ -687,5 +849,6 @@ safe("BOOT", function()
     -- FINALIZE
     gui.Parent = PlayerGui
 
-    print("[JACK HUB v3.3] Loaded successfully.")
+    print("[JACK HUB v3.4] Loaded successfully.")
 end)
+

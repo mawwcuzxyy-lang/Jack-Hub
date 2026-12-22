@@ -1,6 +1,6 @@
 
 --!strict
--- JACK PLAYER HUB v3.0
+-- JACK PLAYER HUB v3.1
 -- Dark Compact Edition
 -- Player Search / Outfit Inspector
 -- Training Aim: NPC dummies only
@@ -10,7 +10,6 @@ local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
-local Camera = workspace.CurrentCamera
 
 -- CONFIGURATION
 local CONFIG = {
@@ -26,7 +25,17 @@ local aimEnabled = false
 local aimPart = "Head"
 local aimConnection: RBXScriptConnection? = nil
 
--- GUI ROOT
+-- GUI ROOT / DUPLICATE PROTECTION
+local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local previousGui = playerGui:FindFirstChild("JackPlayerHub")
+if previousGui then
+    previousGui:Destroy()
+end
+
+local inputChangedConnection: RBXScriptConnection? = nil
+local inputEndedConnection: RBXScriptConnection? = nil
+
 local gui = Instance.new("ScreenGui")
 gui.Name = "JackPlayerHub"
 gui.ResetOnSpawn = false
@@ -42,7 +51,7 @@ root.BorderSizePixel = 0
 root.Visible = false
 root.Parent = gui
 
-local function corner(object, radius)
+local function corner(object: Instance, radius: number)
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(0, radius)
     c.Parent = object
@@ -89,13 +98,14 @@ corner(header, 12)
 
 makeLabel(
     header,
-    "JACK PLAYER HUB  /  v3.0",
+    "JACK PLAYER HUB  /  v3.1",
     UDim2.new(1, -55, 1, 0),
     UDim2.fromOffset(12, 0)
 ).Font = Enum.Font.GothamBold
 
 local close = makeButton(
-    header, "X",
+    header,
+    "X",
     UDim2.fromOffset(30, 27),
     UDim2.new(1, -37, 0, 8)
 )
@@ -108,19 +118,22 @@ tabs.BackgroundTransparency = 1
 tabs.Parent = root
 
 local searchTab = makeButton(
-    tabs, "PLAYERS",
+    tabs,
+    "PLAYERS",
     UDim2.new(0.32, -3, 1, 0),
     UDim2.fromScale(0, 0)
 )
 
 local outfitTab = makeButton(
-    tabs, "OUTFIT",
+    tabs,
+    "OUTFIT",
     UDim2.new(0.32, -3, 1, 0),
     UDim2.new(0.34, 0, 0, 0)
 )
 
 local aimTab = makeButton(
-    tabs, "TRAINING",
+    tabs,
+    "TRAINING",
     UDim2.new(0.32, -3, 1, 0),
     UDim2.new(0.68, 0, 0, 0)
 )
@@ -155,11 +168,13 @@ local function makeInput(parent, placeholder, y)
     return input
 end
 
+-- PLAYER SEARCH
 local function showSearch()
     clearContent()
 
     makeLabel(
-        content, "SEARCH PLAYERS IN CURRENT SERVER",
+        content,
+        "SEARCH PLAYERS IN CURRENT SERVER",
         UDim2.new(1, 0, 0, 22),
         UDim2.fromOffset(0, 0)
     )
@@ -197,7 +212,8 @@ local function showSearch()
             local name = string.lower(player.Name)
             local display = string.lower(player.DisplayName)
 
-            if query == "" or name:find(query, 1, true)
+            if query == ""
+                or name:find(query, 1, true)
                 or display:find(query, 1, true) then
 
                 local button = makeButton(
@@ -207,7 +223,7 @@ local function showSearch()
                     UDim2.new()
                 )
 
-                button.MouseButton1Click:Connect(function()
+                button.Activated:Connect(function()
                     selectedPlayer = player
                     showSearch()
                 end)
@@ -215,16 +231,19 @@ local function showSearch()
         end
 
         task.defer(function()
-            result.CanvasSize = UDim2.fromOffset(
-                0, layout.AbsoluteContentSize.Y + 5
-            )
+            if result.Parent then
+                result.CanvasSize = UDim2.fromOffset(
+                    0,
+                    layout.AbsoluteContentSize.Y + 5
+                )
+            end
         end)
     end
 
     input:GetPropertyChangedSignal("Text"):Connect(refresh)
     refresh()
 
-    if selectedPlayer then
+    if selectedPlayer and selectedPlayer.Parent == Players then
         makeLabel(
             content,
             "Selected: " .. selectedPlayer.Name,
@@ -239,7 +258,8 @@ local function showOutfit()
     clearContent()
 
     makeLabel(
-        content, "OUTFIT INSPECTOR",
+        content,
+        "OUTFIT INSPECTOR",
         UDim2.new(1, 0, 0, 22),
         UDim2.fromOffset(0, 0)
     )
@@ -247,7 +267,8 @@ local function showOutfit()
     local input = makeInput(content, "Enter username", 28)
 
     local inspect = makeButton(
-        content, "INSPECT SELECTED PLAYER",
+        content,
+        "INSPECT SELECTED PLAYER",
         UDim2.new(1, 0, 0, 34),
         UDim2.fromOffset(0, 70)
     )
@@ -274,7 +295,7 @@ local function showOutfit()
         end
 
         local query = string.lower(input.Text)
-        local target = nil
+        local target: Player? = nil
 
         for _, player in ipairs(Players:GetPlayers()) do
             if string.lower(player.Name) == query
@@ -286,7 +307,8 @@ local function showOutfit()
 
         if not target then
             local label = makeLabel(
-                output, "Player not found in this server.",
+                output,
+                "Player not found in this server.",
                 UDim2.new(1, -10, 0, 30),
                 UDim2.fromOffset(5, 0)
             )
@@ -300,7 +322,8 @@ local function showOutfit()
 
         if not humanoid then
             makeLabel(
-                output, "Character unavailable.",
+                output,
+                "Character unavailable.",
                 UDim2.new(1, -10, 0, 30),
                 UDim2.fromOffset(5, 0)
             )
@@ -311,9 +334,10 @@ local function showOutfit()
             return humanoid:GetAppliedDescription()
         end)
 
-        if not success then
+        if not success or not description then
             makeLabel(
-                output, "Could not read outfit.",
+                output,
+                "Could not read outfit.",
                 UDim2.new(1, -10, 0, 30),
                 UDim2.fromOffset(5, 0)
             )
@@ -340,9 +364,10 @@ local function showOutfit()
             )
         end
 
-        for index, text in ipairs(items) do
+        for index, itemText in ipairs(items) do
             makeLabel(
-                output, text,
+                output,
+                itemText,
                 UDim2.new(1, -10, 0, 26),
                 UDim2.fromOffset(5, (index - 1) * 29)
             )
@@ -352,7 +377,7 @@ local function showOutfit()
     end)
 end
 
--- TRAINING AIM
+-- TRAINING AIM: NPC ONLY
 local function stopAim()
     aimEnabled = false
 
@@ -367,7 +392,8 @@ local function showTraining()
     stopAim()
 
     makeLabel(
-        content, "TRAINING AIM ASSIST",
+        content,
+        "TRAINING AIM ASSIST",
         UDim2.new(1, 0, 0, 25),
         UDim2.fromOffset(0, 0)
     )
@@ -380,24 +406,30 @@ local function showTraining()
     ).TextColor3 = CONFIG.Muted
 
     local targetButton = makeButton(
-        content, "TARGET PART: HEAD",
+        content,
+        "TARGET PART: HEAD",
         UDim2.new(1, 0, 0, 34),
         UDim2.fromOffset(0, 72)
     )
 
     targetButton.Activated:Connect(function()
-        aimPart = aimPart == "Head" and "HumanoidRootPart" or "Head"
+        aimPart = aimPart == "Head"
+            and "HumanoidRootPart"
+            or "Head"
+
         targetButton.Text = "TARGET PART: " .. string.upper(aimPart)
     end)
 
     local toggle = makeButton(
-        content, "ENABLE TRAINING AIM",
+        content,
+        "ENABLE TRAINING AIM",
         UDim2.new(1, 0, 0, 36),
         UDim2.fromOffset(0, 116)
     )
 
     local status = makeLabel(
-        content, "STATUS: OFF",
+        content,
+        "STATUS: OFF",
         UDim2.new(1, 0, 0, 25),
         UDim2.fromOffset(0, 160)
     )
@@ -422,26 +454,40 @@ local function showTraining()
         status.Text = "STATUS: ACTIVE"
 
         aimConnection = RunService.RenderStepped:Connect(function()
-            if not aimEnabled then return end
+            if not aimEnabled then
+                return
+            end
+
+            if not folder.Parent then
+                stopAim()
+                status.Text = "STATUS: FOLDER REMOVED"
+                toggle.Text = "ENABLE TRAINING AIM"
+                return
+            end
 
             local camera = workspace.CurrentCamera
-            if not camera then return end
+            if not camera then
+                return
+            end
 
-            local bestPart = nil
+            local bestPart: BasePart? = nil
             local bestDistance = math.huge
 
             for _, dummy in ipairs(folder:GetChildren()) do
                 local humanoid = dummy:FindFirstChildOfClass("Humanoid")
                 local part = dummy:FindFirstChild(aimPart)
 
-                if humanoid and humanoid.Health > 0
-                    and part and part:IsA("BasePart") then
+                if humanoid
+                    and humanoid.Health > 0
+                    and part
+                    and part:IsA("BasePart") then
 
                     local screenPos, visible =
                         camera:WorldToViewportPoint(part.Position)
 
                     if visible and screenPos.Z > 0 then
                         local center = camera.ViewportSize / 2
+
                         local distance = (
                             Vector2.new(screenPos.X, screenPos.Y) - center
                         ).Magnitude
@@ -476,18 +522,20 @@ end)
 
 -- FLOATING BUTTON
 local floating = makeButton(
-    gui, "J",
+    gui,
+    "J",
     UDim2.fromOffset(48, 48),
     UDim2.new(0, 20, 0.5, 0)
 )
+
 floating.Name = "FloatingButton"
 floating.BackgroundColor3 = CONFIG.Accent
 floating.TextSize = 19
 corner(floating, 24)
 
 local dragging = false
-local dragStart: Vector2?
-local startPosition: UDim2?
+local dragStart: Vector2? = nil
+local startPosition: UDim2? = nil
 local moved = false
 
 floating.InputBegan:Connect(function(input)
@@ -501,7 +549,7 @@ floating.InputBegan:Connect(function(input)
     end
 end)
 
-UIS.InputChanged:Connect(function(input)
+inputChangedConnection = UIS.InputChanged:Connect(function(input)
     if not dragging or not dragStart or not startPosition then
         return
     end
@@ -524,7 +572,7 @@ UIS.InputChanged:Connect(function(input)
     end
 end)
 
-UIS.InputEnded:Connect(function(input)
+inputEndedConnection = UIS.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
         dragging = false
@@ -532,7 +580,10 @@ UIS.InputEnded:Connect(function(input)
 end)
 
 floating.Activated:Connect(function()
-    if moved then return end
+    if moved then
+        moved = false
+        return
+    end
 
     root.Visible = not root.Visible
 
@@ -546,8 +597,18 @@ end)
 -- CLEANUP
 gui.Destroying:Connect(function()
     stopAim()
+
+    if inputChangedConnection then
+        inputChangedConnection:Disconnect()
+        inputChangedConnection = nil
+    end
+
+    if inputEndedConnection then
+        inputEndedConnection:Disconnect()
+        inputEndedConnection = nil
+    end
 end)
 
-gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+gui.Parent = playerGui
 
-print("JACK PLAYER HUB v3.0 loaded")
+print("JACK PLAYER HUB v3.1 loaded")
